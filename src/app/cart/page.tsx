@@ -1,14 +1,45 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Plus, Minus, Trash2 } from "lucide-react";
+import { Plus, Minus, Trash2, Loader2, Tag, X } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { calculateTotals } from "@/lib/pricing";
 
 export default function CartPage() {
-  const { cart, updateQty, removeFromCart, coupon, setCoupon, pushToast } = useStore();
-  const [code, setCode] = useState(coupon || "");
-  const totals = calculateTotals(cart, { coupon, paymentMode: "prepaid" });
+  const { cart, updateQty, removeFromCart, coupon, appliedCoupon, setAppliedCoupon, pushToast } = useStore();
+  const [code, setCode] = useState(appliedCoupon?.code || coupon || "");
+  const [validating, setValidating] = useState(false);
+
+  const totals = calculateTotals(cart, { coupon, appliedCoupon, paymentMode: "prepaid" });
+
+  const handleApplyCoupon = async () => {
+    const clean = code.trim().toUpperCase();
+    if (!clean) return;
+    setValidating(true);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean, subtotal: totals.subtotal }),
+      });
+      const data = await res.json();
+      if (data.valid && data.coupon) {
+        setAppliedCoupon(data.coupon);
+        pushToast(
+          data.coupon.value >= 100 && data.coupon.type === "percent"
+            ? `${data.coupon.code} applied — 100% OFF Free PR Gift!`
+            : `Coupon ${data.coupon.code} applied!`,
+          "success"
+        );
+      } else {
+        pushToast(data.message || "Invalid coupon code", "error");
+      }
+    } catch {
+      pushToast("Could not validate coupon right now", "error");
+    } finally {
+      setValidating(false);
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
@@ -47,29 +78,44 @@ export default function CartPage() {
           <div className="lg:col-span-4 border border-[#EAE6DF] bg-[#FAF8F5] p-6 space-y-4 h-fit">
             <h2 className="font-serif text-lg uppercase tracking-[0.12em]">Order Summary</h2>
             <div className="flex gap-2">
-              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="KELBARA5 / KELBARA10 / FIRST100" className="border border-[#EAE6DF] bg-white px-3 py-2 text-xs flex-1" />
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="Influencer / Coupon Code"
+                className="border border-[#EAE6DF] bg-white px-3 py-2 text-xs flex-1 uppercase"
+              />
               <button
-                onClick={() => {
-                  const up = code.trim().toUpperCase();
-                  if (["KELBARA5", "KELBARA10", "FIRST100"].includes(up)) {
-                    setCoupon(up);
-                    pushToast(`Coupon ${up} applied`, "success");
-                  } else {
-                    pushToast("Invalid coupon code", "error");
-                  }
-                }}
-                className="bg-black text-white px-4 text-xs uppercase tracking-wider"
+                onClick={handleApplyCoupon}
+                disabled={validating}
+                className="bg-black text-white px-4 text-xs uppercase tracking-wider flex items-center gap-1 disabled:opacity-60"
               >
-                Apply
+                {validating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Apply"}
               </button>
             </div>
+            {appliedCoupon && (
+              <div className="flex items-center justify-between text-[11px] bg-white border border-[#C9A97E] px-3 py-2">
+                <span className="flex items-center gap-1.5 font-medium text-[#2E7D32]">
+                  <Tag className="w-3.5 h-3.5" />
+                  {appliedCoupon.code} ({appliedCoupon.influencer})
+                </span>
+                <button onClick={() => { setAppliedCoupon(null); setCode(""); }}><X className="w-3.5 h-3.5 text-[#666]" /></button>
+              </div>
+            )}
             <div className="space-y-2 text-xs border-t border-[#EAE6DF] pt-4">
               <div className="flex justify-between"><span>Subtotal</span><span>₹{totals.subtotal}</span></div>
+              {totals.couponDiscount > 0 && (
+                <div className="flex justify-between text-[#2E7D32]">
+                  <span>Coupon ({appliedCoupon?.code || coupon})</span>
+                  <span>-₹{totals.couponDiscount}</span>
+                </div>
+              )}
               {totals.autoDiscount > 0 && <div className="flex justify-between text-[#2E7D32]"><span>10% Auto Discount</span><span>-₹{totals.autoDiscount}</span></div>}
-              {totals.couponDiscount > 0 && <div className="flex justify-between text-[#2E7D32]"><span>Coupon ({coupon})</span><span>-₹{totals.couponDiscount}</span></div>}
-              <div className="flex justify-between text-[#2E7D32]"><span>5% Prepaid Discount</span><span>-₹{totals.prepaidDiscount}</span></div>
+              {totals.prepaidDiscount > 0 && <div className="flex justify-between text-[#2E7D32]"><span>5% Prepaid Discount</span><span>-₹{totals.prepaidDiscount}</span></div>}
               <div className="flex justify-between"><span>Shipping</span><span>{totals.shippingFee === 0 ? "FREE" : `₹${totals.shippingFee}`}</span></div>
-              <div className="flex justify-between font-bold text-base border-t border-[#EAE6DF] pt-3"><span>Total</span><span>₹{totals.total}</span></div>
+              <div className="flex justify-between font-bold text-base border-t border-[#EAE6DF] pt-3">
+                <span>{totals.isFreePrOrder ? "Total (FREE PR GIFT)" : "Total"}</span>
+                <span>₹{totals.total}</span>
+              </div>
             </div>
             <Link href="/checkout" className="block text-center bg-black text-white py-3.5 text-xs font-semibold uppercase tracking-[0.16em] hover:bg-[#C9A97E] hover:text-black transition">
               Proceed to Checkout

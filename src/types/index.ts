@@ -58,15 +58,29 @@ export interface Address {
   type: "Home" | "Work";
 }
 
+export interface AppliedCoupon {
+  code: string;
+  type: "percent" | "flat";
+  value: number;
+  minOrder: number;
+  influencer: string;
+  maxUses?: number;
+  usedCount?: number;
+}
+
 export interface Order {
   id: string;
   createdAt: string;
   items: CartItem[];
   address: Address;
+  customerEmail?: string;
   deliverySpeed: "standard" | "express";
-  paymentMode: "prepaid" | "cod";
+  paymentMode: "prepaid" | "cod" | "free_pr";
   paymentMethod: string;
   couponCode: string | null;
+  influencerName?: string;
+  orderSource?: string;
+  orderType?: "STANDARD" | "FREE PR GIFT";
   subtotal: number;
   discount: number;
   prepaidDiscount: number;

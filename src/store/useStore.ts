@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { Address, CartItem, Order, Product, Shade, Toast } from "@/types";
+import { Address, AppliedCoupon, CartItem, Order, Product, Shade, Toast } from "@/types";
 
 interface StoreState {
   cart: CartItem[];
@@ -12,6 +12,8 @@ interface StoreState {
   selectedAddressId: string | null;
   deliverySpeed: "standard" | "express";
   coupon: string | null;
+  appliedCoupon: AppliedCoupon | null;
+  orderSource: string;
   giftWrap: boolean;
   user: { name: string; email: string; mobile: string; points: number } | null;
 
@@ -31,6 +33,8 @@ interface StoreState {
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
   setCoupon: (code: string | null) => void;
+  setAppliedCoupon: (c: AppliedCoupon | null) => void;
+  setOrderSource: (src: string) => void;
   setGiftWrap: (val: boolean) => void;
   setDeliverySpeed: (val: "standard" | "express") => void;
   addAddress: (addr: Address) => void;
@@ -63,16 +67,6 @@ const DEFAULT_ORDER: Order = {
       shade: { name: "C100-Cool Ivory", hex: "#E8CBB8", stock: 42 },
       quantity: 2,
     },
-    {
-      productId: "klb-012",
-      slug: "kelbara-eyeconic-kajal-with-intense-pigments-waterproof-012",
-      name: "KELBARA EYECONIC KAJAL WITH INTENSE PIGMENTS, WATERPROOF",
-      price: 214,
-      mrp: 225,
-      image: "https://images.unsplash.com/photo-1631214540242-3cd8c4b0b0f4?w=600",
-      shade: { name: "BLACK", hex: "#111111", stock: 95 },
-      quantity: 1,
-    },
   ],
   address: {
     id: "addr-1",
@@ -88,13 +82,16 @@ const DEFAULT_ORDER: Order = {
   paymentMode: "prepaid",
   paymentMethod: "UPI (GPay)",
   couponCode: null,
-  subtotal: 782,
+  influencerName: "Direct",
+  orderSource: "Direct",
+  orderType: "STANDARD",
+  subtotal: 568,
   discount: 0,
-  prepaidDiscount: 39,
-  shippingFee: 0,
+  prepaidDiscount: 28,
+  shippingFee: 79,
   codFee: 0,
   giftWrap: false,
-  total: 743,
+  total: 619,
   status: "Out for Delivery",
 };
 
@@ -108,6 +105,8 @@ export const useStore = create<StoreState>()(
       selectedAddressId: "addr-1",
       deliverySpeed: "standard",
       coupon: null,
+      appliedCoupon: null,
+      orderSource: "Direct",
       giftWrap: false,
       user: { name: "Ananya Sharma", email: "ananya@kelbara.in", mobile: "9876543210", points: 1240 },
 
@@ -167,7 +166,7 @@ export const useStore = create<StoreState>()(
           ),
         })),
 
-      clearCart: () => set({ cart: [], coupon: null, giftWrap: false }),
+      clearCart: () => set({ cart: [], coupon: null, appliedCoupon: null, giftWrap: false }),
 
       toggleWishlist: (productId) => {
         const exists = get().wishlist.includes(productId);
@@ -180,6 +179,9 @@ export const useStore = create<StoreState>()(
       },
 
       setCoupon: (coupon) => set({ coupon }),
+      setAppliedCoupon: (appliedCoupon) =>
+        set({ appliedCoupon, coupon: appliedCoupon ? appliedCoupon.code : null }),
+      setOrderSource: (orderSource) => set({ orderSource }),
       setGiftWrap: (giftWrap) => set({ giftWrap }),
       setDeliverySpeed: (deliverySpeed) => set({ deliverySpeed }),
       addAddress: (addr) =>
@@ -199,6 +201,7 @@ export const useStore = create<StoreState>()(
             orders: nextOrders,
             cart: [],
             coupon: null,
+            appliedCoupon: null,
             giftWrap: false,
             user: state.user
               ? { ...state.user, points: state.user.points + Math.round(order.total) }
@@ -243,6 +246,8 @@ export const useStore = create<StoreState>()(
         selectedAddressId: s.selectedAddressId,
         user: s.user,
         coupon: s.coupon,
+        appliedCoupon: s.appliedCoupon,
+        orderSource: s.orderSource,
       }),
     }
   )
